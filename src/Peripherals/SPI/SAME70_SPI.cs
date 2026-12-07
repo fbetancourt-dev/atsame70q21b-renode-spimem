@@ -6,17 +6,19 @@
 
 using System;
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.SPI
 {
-    public class SAME70_SPI : BasicDoubleWordPeripheral, IKnownSize
+    public class SAME70_SPI : SimpleContainer<ISPIPeripheral>, IDoubleWordPeripheral, IKnownSize
     {
         public SAME70_SPI(IMachine machine) : base(machine)
         {
             IRQ = new GPIO();
+            registers = new DoubleWordRegisterCollection(this);
             for(int i = 0; i < 4; i++)
             {
                 slots[i] = new SpiMemSlot();
@@ -25,9 +27,23 @@ namespace Antmicro.Renode.Peripherals.SPI
             Reset();
         }
 
+        public uint ReadDoubleWord(long offset)
+        {
+            return registers.Read(offset);
+        }
+
+        public void WriteDoubleWord(long offset, uint value)
+        {
+            registers.Write(offset, value);
+        }
+
         public override void Reset()
         {
-            base.Reset();
+            registers.Reset();
+            foreach(var dev in ChildCollection.Values)
+            {
+                dev.Reset();
+            }
             mr = 0;
             rdr = 0;
             sr = 0; // Reset value is 0 per DS60001527D §41.8.5
@@ -425,6 +441,29 @@ namespace Antmicro.Renode.Peripherals.SPI
             return 0xFF;
         }
 
+        private void DeselectCs(int cs)
+        {
+            if(cs < 0 || cs >= 4) return;
+            if(TryGetByAddress(cs, out var dev))
+            {
+                dev.FinishTransmission();
+            }
+            else
+            {
+                DeselectSlot(slots[cs]);
+            }
+        }
+
+        private byte TransferCs(int cs, byte tx)
+        {
+            if(cs < 0 || cs >= 4) return 0xFF;
+            if(TryGetByAddress(cs, out var dev))
+            {
+                return dev.Transmit(tx);
+            }
+            return XferSlot(slots[cs], tx);
+        }
+
         private void UpdateInterrupts()
         {
             IRQ.Set((sr & imr) != 0);
@@ -443,7 +482,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
         private void DefineRegisters()
         {
-            RegistersCollection.DefineRegister(0x00) // SPI_CR (WO)
+            registers.DefineRegister(0x00) // SPI_CR (WO)
                 .WithValueField(0, 32, FieldMode.Write, writeCallback: (_, val) =>
                 {
                     if((wpmr & (1u << 2)) != 0) // WPCREN
@@ -461,7 +500,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         for(int i = 0; i < 4; i++)
                         {
                             csr[i] = 0;
-                            DeselectSlot(slots[i]);
+                            DeselectCs(i);
                         }
                         activeCs = -1;
                         IRQ.Unset();
@@ -469,7 +508,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     }
                     if((v & (1u << 24)) != 0) // LASTXFER
                     {
-                        if(activeCs >= 0 && activeCs < 4) DeselectSlot(slots[activeCs]);
+                        DeselectCs(activeCs);
                         activeCs = -1;
                     }
                     if((v & (1u << 0)) != 0) // SPIEN
@@ -478,20 +517,20 @@ namespace Antmicro.Renode.Peripherals.SPI
                     }
                     if((v & (1u << 1)) != 0) // SPIDIS
                     {
-                        if(activeCs >= 0 && activeCs < 4) DeselectSlot(slots[activeCs]);
+                        DeselectCs(activeCs);
                         activeCs = -1;
                         sr &= ~(SrSpiens | SrTdre | SrTxempty);
                     }
                     UpdateInterrupts();
                 }, name: "SPI_CR");
 
-            RegistersCollection.DefineRegister(0x04) // SPI_MR
+            registers.DefineRegister(0x04) // SPI_MR
                 .WithValueField(0, 32,
                     valueProviderCallback: _ => mr,
                     writeCallback: (_, val) => { if(CheckWriteProtection(0x04)) mr = (uint)val & 0xFF0F00B7u; },
                     name: "SPI_MR");
 
-            RegistersCollection.DefineRegister(0x08) // SPI_RDR (RO)
+            registers.DefineRegister(0x08) // SPI_RDR (RO)
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
                 {
                     uint v = rdr;
@@ -500,7 +539,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     return v;
                 }, name: "SPI_RDR");
 
-            RegistersCollection.DefineRegister(0x0C) // SPI_TDR (WO)
+            registers.DefineRegister(0x0C) // SPI_TDR (WO)
                 .WithValueField(0, 32, FieldMode.Write, writeCallback: (_, val) =>
                 {
                     if((sr & SrSpiens) == 0) return;
@@ -513,32 +552,25 @@ namespace Antmicro.Renode.Peripherals.SPI
                     if((mr & (1u << 7)) != 0) // LLB (Local Loopback)
                     {
                         rdr = tx | (pcs << 16);
-                        if(activeCs >= 0 && activeCs < 4)
-                        {
-                            DeselectSlot(slots[activeCs]);
-                            activeCs = -1;
-                        }
+                        DeselectCs(activeCs);
+                        activeCs = -1;
                     }
                     else
                     {
                         int cs = DecodeCs(pcs);
                         if(cs != activeCs)
                         {
-                            if(activeCs >= 0 && activeCs < 4) DeselectSlot(slots[activeCs]);
+                            DeselectCs(activeCs);
                             activeCs = cs;
                         }
-                        byte rx = 0xFF;
-                        if(cs >= 0 && cs < 4)
-                        {
-                            rx = XferSlot(slots[cs], (byte)(tx & 0xFFu));
-                        }
+                        byte rx = TransferCs(cs, (byte)(tx & 0xFFu));
                         rdr = (uint)rx | (pcs << 16);
                     }
                     sr |= (SrRdrf | SrTdre | SrTxempty);
                     UpdateInterrupts();
                 }, name: "SPI_TDR");
 
-            RegistersCollection.DefineRegister(0x10) // SPI_SR (RO, OVRES RC)
+            registers.DefineRegister(0x10) // SPI_SR (RO, OVRES RC)
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
                 {
                     uint val = sr;
@@ -547,7 +579,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     return val;
                 }, name: "SPI_SR");
 
-            RegistersCollection.DefineRegister(0x14) // SPI_IER
+            registers.DefineRegister(0x14) // SPI_IER
                 .WithValueField(0, 32, FieldMode.Write, writeCallback: (_, v) =>
                 {
                     if((wpmr & (1u << 1)) != 0) { wpsr = 0x01u | (0x14u << 8); return; }
@@ -555,7 +587,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     UpdateInterrupts();
                 }, name: "SPI_IER");
 
-            RegistersCollection.DefineRegister(0x18) // SPI_IDR
+            registers.DefineRegister(0x18) // SPI_IDR
                 .WithValueField(0, 32, FieldMode.Write, writeCallback: (_, v) =>
                 {
                     if((wpmr & (1u << 1)) != 0) { wpsr = 0x01u | (0x18u << 8); return; }
@@ -563,20 +595,20 @@ namespace Antmicro.Renode.Peripherals.SPI
                     UpdateInterrupts();
                 }, name: "SPI_IDR");
 
-            RegistersCollection.DefineRegister(0x1C) // SPI_IMR
+            registers.DefineRegister(0x1C) // SPI_IMR
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ => imr, name: "SPI_IMR");
 
             for(int i = 0; i < 4; i++)
             {
                 int idx = i;
-                RegistersCollection.DefineRegister(0x30 + idx * 4)
+                registers.DefineRegister(0x30 + idx * 4)
                     .WithValueField(0, 32,
                         valueProviderCallback: _ => csr[idx],
                         writeCallback: (_, val) => { if(CheckWriteProtection((uint)(0x30 + idx * 4))) csr[idx] = (uint)val; },
                         name: $"SPI_CSR{idx}");
             }
 
-            RegistersCollection.DefineRegister(0xE4) // SPI_WPMR
+            registers.DefineRegister(0xE4) // SPI_WPMR
                 .WithValueField(0, 32,
                     valueProviderCallback: _ => wpmr,
                     writeCallback: (_, val) =>
@@ -592,7 +624,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         }
                     }, name: "SPI_WPMR");
 
-            RegistersCollection.DefineRegister(0xE8) // SPI_WPSR (RC)
+            registers.DefineRegister(0xE8) // SPI_WPSR (RC)
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
                 {
                     uint v = wpsr;
@@ -600,7 +632,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     return v;
                 }, name: "SPI_WPSR");
 
-            RegistersCollection.DefineRegister(0xFC) // SPI_VERSION
+            registers.DefineRegister(0xFC) // SPI_VERSION
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ => 0x00000232u, name: "SPI_VERSION");
         }
 
@@ -609,6 +641,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private const uint SrTxempty = 1u << 9;
         private const uint SrSpiens = 1u << 16;
 
+        private readonly DoubleWordRegisterCollection registers;
         private uint mr, rdr, sr, imr, wpmr, wpsr;
         private readonly uint[] csr = new uint[4];
         private readonly SpiMemSlot[] slots = new SpiMemSlot[4];

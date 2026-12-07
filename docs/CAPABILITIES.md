@@ -51,9 +51,9 @@ This document lists the verified capabilities of the **Microchip ATSAME70Q21B** 
 
 ---
 
-## 3. External SPI Flash & RAM Catalog (`SAME70_SPI.cs`) — 20 Validated Rounds
+## 3. Standalone External SPI Flash & RAM Catalog (`ISPIPeripheral`) — 20 Validated Rounds
 
-Both `spi0` and `spi1` instantiate 4 external memory slots on `CS0..CS3`, validated across **20 datasheet edge-case rounds (`R1–R20`)** with full parity against QEMU 11.1.3:
+The four external memory devices are implemented as standalone `ISPIPeripheral` models (`Winbond_W25Q128JV`, `Microchip_SST26VF064B`, `Microchip_23LC1024`, `APMemory_APS6404L`) and attached to `SAME70_SPI` (`SimpleContainer<ISPIPeripheral>`) on `CS0..CS3` in `atsame70q21b.repl`. They were validated across **20 datasheet edge-case rounds (`R1–R20`)** with full parity against QEMU 11.1.3:
 
 | Round | Device | Verified Behavior |
 | :--- | :--- | :--- |

@@ -243,8 +243,24 @@ phy: Network.EthernetPhysicalLayer @ gmac 0
 spi0: SPI.SAME70_SPI @ sysbus 0x40008000
     IRQ -> nvic@21
 
+spi0_w25q128: SPI.Winbond_W25Q128JV @ spi0 0
+
+spi0_sst26: SPI.Microchip_SST26VF064B @ spi0 1
+
+spi0_sram: SPI.Microchip_23LC1024 @ spi0 2
+
+spi0_psram: SPI.APMemory_APS6404L @ spi0 3
+
 spi1: SPI.SAME70_SPI @ sysbus 0x40058000
     IRQ -> nvic@42
+
+w25q128: SPI.Winbond_W25Q128JV @ spi1 0
+
+sst26: SPI.Microchip_SST26VF064B @ spi1 1
+
+spi1_sram: SPI.Microchip_23LC1024 @ spi1 2
+
+psram: SPI.APMemory_APS6404L @ spi1 3
 
 // TWIHS0..2 (DS60001527D Table 14-1: IRQs 19, 20, 41)
 twihs0: I2C.SAME70_TWIHS @ sysbus 0x40018000
