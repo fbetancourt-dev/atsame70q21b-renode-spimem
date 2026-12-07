@@ -1,0 +1,304 @@
+// Platform description for Microchip ATSAME70Q21B on SAM E70 Xplained Ultra
+// Full Native C# Hardware Parity with QEMU 11.1.3
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x00038000
+
+sram_upper: Memory.MappedMemory @ sysbus 0x20038400
+    size: 0x00027C00
+
+cache: Miscellaneous.SAME70_CACHE @ sysbus 0x40074000
+
+cache_sram: Miscellaneous.SAME70_CACHE_SRAM @ sysbus 0x20038000
+    controller: cache
+
+sram_alias: Memory.MappedMemory @ sysbus 0x20400000
+    size: 0x00060000
+
+flash: Memory.MappedMemory @ sysbus 0x00400000
+    size: 0x00200000
+
+flash_boot: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x00200000
+
+boot_rom: Memory.MappedMemory @ sysbus 0x00800000
+    size: 0x00004000
+
+ebi_cs0: Memory.MappedMemory @ sysbus 0x60000000
+    size: 0x01000000
+
+ebi_cs1: Memory.MappedMemory @ sysbus 0x61000000
+    size: 0x01000000
+
+ebi_cs2: Memory.MappedMemory @ sysbus 0x62000000
+    size: 0x01000000
+
+ebi_cs3: Memory.MappedMemory @ sysbus 0x63000000
+    size: 0x01000000
+
+sdram: Memory.MappedMemory @ sysbus 0x70000000
+    size: 0x00200000
+
+usbhs_dpram: Memory.MappedMemory @ sysbus 0xA0100000
+    size: 0x00010000
+
+// Cortex-M7 Bit-Banding aliases (SRAM @ 0x22000000, Peripherals @ 0x42000000)
+bitband_sram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x02000000>
+    peripheralBase: 0x20000000
+
+bitband_periph: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x02000000>
+    peripheralBase: 0x40000000
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 300000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m7"
+    nvic: nvic
+    numberOfMPURegions: 16
+
+// Power Management Controller (PMC @ 0x400E0600) -> IRQ 5
+pmc: Miscellaneous.SAME70_PMC @ sysbus 0x400E0600
+    IRQ -> nvic@5
+
+// Watchdog Timer (WDT @ 0x400E1850) -> IRQ 4 (per DS60001527 ID_WDT=4)
+wdt: Timers.SAME70_WDT @ sysbus 0x400E1850
+    IRQ -> nvic@4
+
+// Reinforced Safety Watchdog Timer (RSWDT @ 0x400E1900) -> IRQ 63 (DS60001527D §25.5: KEY=0xC4, WDDIS=1 at reset)
+rswdt: Timers.SAME70_WDT @ sysbus 0x400E1900
+    key: 0xC4
+    resetMode: 0x3FFFAFFF
+    IRQ -> nvic@63
+
+// Embedded Flash Controller (EFC / EEFC @ 0x400E0C00) -> IRQ 6 (per ATSAME70Q21.svd)
+eefc: Miscellaneous.SAME70_EEFC @ sysbus 0x400E0C00
+    IRQ -> nvic@6
+
+// AHB Bus Matrix (MATRIX @ 0x40088000)
+matrix: Miscellaneous.SAME70_MATRIX @ sysbus 0x40088000
+
+// UTMI (0x400E0400) & GPBR (0x400E1890)
+utmi: Miscellaneous.SAME70_UTMI @ sysbus 0x400E0400
+
+gpbr: Miscellaneous.SAME70_GPBR @ sysbus 0x400E1890
+
+// Reset Controller (RSTC @ 0x400E1800) -> IRQ 1
+rstc: Miscellaneous.SAME70_RSTC @ sysbus 0x400E1800
+    IRQ -> nvic@1
+
+// Supply Controller (SUPC @ 0x400E1810) -> IRQ 0
+supc: Miscellaneous.SAME70_SUPC @ sysbus 0x400E1810
+    IRQ -> nvic@0
+
+// Real-Time Timer (RTT @ 0x400E1830) -> IRQ 3 (per DS60001527 ID_RTT=3)
+rtt: Timers.SAME70_RTT @ sysbus 0x400E1830
+    IRQ -> nvic@3
+
+// Real-Time Clock (RTC @ 0x400E1860) -> IRQ 2 (per DS60001527 ID_RTC=2)
+rtc: Timers.SAME70_RTC @ sysbus 0x400E1860
+    IRQ -> nvic@2
+
+// Parallel I/O Controller A (PIOA) -> IRQ 10
+pioA: Antmicro.Renode.Peripherals.GPIOPort.SAM4S_PIO @ sysbus 0x400E0E00
+    statusRegisterResetVal: 0xFFFFFFFF
+    IRQ -> nvic@10
+
+pioB: Antmicro.Renode.Peripherals.GPIOPort.SAM4S_PIO @ sysbus 0x400E1000
+    statusRegisterResetVal: 0xFFFFFFFF
+    IRQ -> nvic@11
+
+pioC: Antmicro.Renode.Peripherals.GPIOPort.SAM4S_PIO @ sysbus 0x400E1200
+    statusRegisterResetVal: 0xFFFFFFFF
+    IRQ -> nvic@12
+
+pioD: Antmicro.Renode.Peripherals.GPIOPort.SAM4S_PIO @ sysbus 0x400E1400
+    statusRegisterResetVal: 0xFFFFFFFF
+    IRQ -> nvic@16
+
+pioE: Antmicro.Renode.Peripherals.GPIOPort.SAM4S_PIO @ sysbus 0x400E1600
+    statusRegisterResetVal: 0xFFFFFFFF
+    IRQ -> nvic@17
+
+// User LED on SAM E70 Xplained: Pin PA5 (Active Low: low=ON, high=OFF)
+UserLED: Miscellaneous.LED @ sysbus
+    invert: true
+
+// User Button SW0 on SAM E70 Xplained: Pin PA11 (Active Low: pressed=low)
+UserButton: Miscellaneous.Button @ pioA 11
+    invert: true
+    -> pioA@11
+
+pioA:
+    5 -> UserLED@0
+
+// UART0..4 & USART0..2 (DS60001527D Table 14-1)
+uart0: UART.SAME70_USART @ sysbus 0x400E0800
+    isUart: true
+    IRQ -> nvic@7
+
+uart1: UART.SAME70_USART @ sysbus 0x400E0A00
+    isUart: true
+    IRQ -> nvic@8
+
+uart2: UART.SAME70_USART @ sysbus 0x400E1A00
+    isUart: true
+    IRQ -> nvic@44
+
+uart3: UART.SAME70_USART @ sysbus 0x400E1C00
+    isUart: true
+    IRQ -> nvic@45
+
+uart4: UART.SAME70_USART @ sysbus 0x400E1E00
+    isUart: true
+    IRQ -> nvic@46
+
+usart0: UART.SAME70_USART @ sysbus 0x40024000
+    IRQ -> nvic@13
+
+// USART1 (0x40028000) -> IRQ 14 (EDBG Virtual COM)
+usart1: UART.SAME70_USART @ sysbus 0x40028000
+    IRQ -> nvic@14
+
+usart2: UART.SAME70_USART @ sysbus 0x4002C000
+    IRQ -> nvic@15
+
+// Pulse Width Modulation Controllers (PWM0 @ 0x40020000 IRQ 31, PWM1 @ 0x4005C000 IRQ 60)
+pwm0: Timers.SAME70_PWM @ sysbus 0x40020000
+    IRQ -> nvic@31
+
+pwm1: Timers.SAME70_PWM @ sysbus 0x4005C000
+    IRQ -> nvic@60
+
+// Analog Front-End Controllers (AFEC0 @ 0x4003C000 IRQ 29, AFEC1 @ 0x40064000 IRQ 40)
+afec0: Analog.SAME70_AFEC @ sysbus 0x4003C000
+    IRQ -> nvic@29
+    DmaRequest -> xdmac@35
+
+afec1: Analog.SAME70_AFEC @ sysbus 0x40064000
+    IRQ -> nvic@40
+    DmaRequest -> xdmac@36
+
+// Analog Comparator Controller (ACC @ 0x40044000 -> IRQ 33)
+acc: Analog.SAME70_ACC @ sysbus 0x40044000
+    IRQ -> nvic@33
+
+// Digital-to-Analog Converter (DACC @ 0x40040000) -> IRQ 30
+dacc: Analog.SAME70_DACC @ sysbus 0x40040000
+    IRQ -> nvic@30
+    DmaRequest -> xdmac@30
+
+// Extensible DMA Controller (XDMAC @ 0x40078000) -> IRQ 58
+xdmac: DMA.SAME70_XDMAC @ sysbus 0x40078000
+    IRQ -> nvic@58
+
+// Quad SPI Controller (QSPI @ 0x4007C000) -> IRQ 43 + AHB XIP (0x80000000)
+qspi: SPI.SAME70_QSPI @ sysbus 0x4007C000
+    IRQ -> nvic@43
+
+qspi_xip: SPI.SAME70_QSPI_XIP @ sysbus 0x80000000
+    controller: qspi
+
+// High-Speed Multimedia Card Interface (HSMCI @ 0x40000000) -> IRQ 18
+hsmci: SD.SAME70_HSMCI @ sysbus 0x40000000
+    IRQ -> nvic@18
+
+// High-Speed USB (USBHS @ 0x40038000) -> IRQ 34
+usbhs: USB.SAME70_USBHS @ sysbus 0x40038000
+    IRQ -> nvic@34
+
+// Bosch M_CAN0 (0x40030000) -> IRQ 35, 36 (per ATSAME70Q21.svd)
+mcan0: CAN.SAME70_MCAN @ sysbus 0x40030000
+    IRQ0 -> nvic@35
+    IRQ1 -> nvic@36
+
+// Bosch M_CAN1 (0x40034000) -> IRQ 37, 38 (per ATSAME70Q21.svd)
+mcan1: CAN.SAME70_MCAN @ sysbus 0x40034000
+    IRQ0 -> nvic@37
+    IRQ1 -> nvic@38
+
+// True Random Number Generator (TRNG @ 0x40070000) -> IRQ 57
+trng: Miscellaneous.SAME70_TRNG @ sysbus 0x40070000
+    IRQ -> nvic@57
+
+// Advanced Encryption Standard (AES @ 0x4006C000) -> IRQ 56 (per ATSAME70Q21.svd)
+aes: Miscellaneous.SAME70_AES @ sysbus 0x4006C000
+    IRQ -> nvic@56
+
+// Integrity Check Monitor (ICM @ 0x40048000) -> IRQ 32
+icm: Miscellaneous.SAME70_ICM @ sysbus 0x40048000
+    IRQ -> nvic@32
+
+// Ethernet MAC (GMAC Cadence GEM @ 0x40050000) -> IRQ 39
+gmac: Network.CadenceGEM @ sysbus 0x40050000
+    IRQ -> nvic@39
+
+phy: Network.EthernetPhysicalLayer @ gmac 0
+    Id1: 0x0007
+    Id2: 0xC0F1
+
+// SPI0 (0x40008000) -> IRQ 21 & SPI1 (0x40058000) -> IRQ 42
+spi0: SPI.SAME70_SPI @ sysbus 0x40008000
+    IRQ -> nvic@21
+
+spi1: SPI.SAME70_SPI @ sysbus 0x40058000
+    IRQ -> nvic@42
+
+// TWIHS0..2 (DS60001527D Table 14-1: IRQs 19, 20, 41)
+twihs0: I2C.SAME70_TWIHS @ sysbus 0x40018000
+    IRQ -> nvic@19
+
+fxos8700: Sensors.FXOS8700 @ twihs0 0x1D
+
+twihs1: I2C.SAME70_TWIHS @ sysbus 0x4001C000
+    IRQ -> nvic@20
+
+twihs2: I2C.SAME70_TWIHS @ sysbus 0x40060000
+    IRQ -> nvic@41
+
+// Timer Counters TC0..TC3 (DS60001527D Table 14-1)
+tc0: Timers.SAM_TC @ sysbus 0x4000C000
+    0 -> nvic@23
+    1 -> nvic@24
+    2 -> nvic@25
+
+tc1: Timers.SAM_TC @ sysbus 0x40010000
+    0 -> nvic@26
+    1 -> nvic@27
+    2 -> nvic@28
+
+tc2: Timers.SAM_TC @ sysbus 0x40014000
+    0 -> nvic@47
+    1 -> nvic@48
+    2 -> nvic@49
+
+tc3: Timers.SAM_TC @ sysbus 0x40054000
+    0 -> nvic@50
+    1 -> nvic@51
+    2 -> nvic@52
+
+// Remaining DS60001527D Table 14-1 Peripherals (SMC, SSC, ISI, SDRAMC, I2SC0..1)
+smc: Miscellaneous.SAME70_SMC @ sysbus 0x40080000
+    IRQ -> nvic@9
+
+ssc: Miscellaneous.SAME70_SSC @ sysbus 0x40004000
+    IRQ -> nvic@22
+
+isi: Miscellaneous.SAME70_ISI @ sysbus 0x4004C000
+    IRQ -> nvic@59
+
+sdramc: Miscellaneous.SAME70_SDRAMC @ sysbus 0x40084000
+    IRQ -> nvic@62
+
+i2sc0: Miscellaneous.SAME70_I2SC @ sysbus 0x4008C000
+    IRQ -> nvic@69
+
+i2sc1: Miscellaneous.SAME70_I2SC @ sysbus 0x40090000
+    IRQ -> nvic@70
+
+sysbus:
+    init:
+        Tag <0x400E0940 0x4> "CIDR" 0xa1020e01
+        Tag <0x400E0944 0x4> "EXID" 0x00000002

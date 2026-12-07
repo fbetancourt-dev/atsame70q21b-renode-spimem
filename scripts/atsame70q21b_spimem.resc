@@ -1,0 +1,24 @@
+using sysbus
+mach create "atsame70q21b"
+
+# Load the ATSAME70Q21B platform description (SoC + SPI0/SPI1 CS0..CS3 memories)
+machine LoadPlatformDescription @platforms/atsame70q21b.repl
+
+# Optional: override $elf before running this script, e.g.:
+#   (monitor) $elf=@path/to/firmware.elf
+#   (monitor) include @scripts/atsame70q21b_spimem.resc
+$elf?=@firmware.elf
+
+macro reset
+"""
+    sysbus LoadELF $elf
+"""
+
+# Enable UART0 analyzer if running interactively
+showAnalyzer sysbus.uart0
+
+logLevel 1 sysbus.spi0
+logLevel 1 sysbus.spi1
+logLevel 1 sysbus.qspi
+
+echo "ATSAME70Q21B Renode platform loaded. Set \$elf and run 'runMacro \$reset' + 'start'."
