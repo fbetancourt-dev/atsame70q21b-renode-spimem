@@ -51,12 +51,14 @@ namespace Antmicro.Renode.Peripherals.SPI
                 switch(tx)
                 {
                     case 0x66: /* RSTEN */
+                        state = 6;
                         return 0xFF;
                     case 0x99: /* RST */
                         if(resetEn)
                         {
                             resetEn = false;
                         }
+                        state = 6;
                         return 0xFF;
                     case 0x9F: /* Read ID (takes 3 addr bytes) */
                     case 0x03: /* Read */
@@ -65,6 +67,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         state = 1;
                         return 0xFF;
                     default:
+                        state = 6;
                         return 0xFF;
                 }
             }
@@ -83,6 +86,11 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(state == 4)
             {
                 state = 5;
+                return 0xFF;
+            }
+
+            if(state == 6)
+            {
                 return 0xFF;
             }
 

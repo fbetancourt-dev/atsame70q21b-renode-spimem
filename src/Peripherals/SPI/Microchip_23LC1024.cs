@@ -55,6 +55,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         state = 1;
                         return 0xFF;
                     default:
+                        state = 6;
                         return 0xFF;
                 }
             }

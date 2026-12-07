@@ -61,12 +61,15 @@ namespace Antmicro.Renode.Peripherals.SPI
                 {
                     case 0x06: /* WREN */
                         status |= 0x02;
+                        state = 6;
                         return 0xFF;
                     case 0x04: /* WRDI */
                         status = (byte)(status & ~0x02);
+                        state = 6;
                         return 0xFF;
                     case 0xB9: /* Deep Power-Down */
                         deepPd = true;
+                        state = 6;
                         return 0xFF;
                     case 0xAB: /* Release Power-Down / Device ID */
                         deepPd = false;
@@ -91,6 +94,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                             Array.Fill(mem, (byte)0xFF);
                             status = (byte)(status & ~0x02);
                         }
+                        state = 6;
                         return 0xFF;
                     case 0x03: /* Read */
                     case 0x0B: /* Fast Read */
@@ -101,6 +105,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         state = 1;
                         return 0xFF;
                     default:
+                        state = 6;
                         return 0xFF;
                 }
             }

@@ -54,15 +54,18 @@ namespace Antmicro.Renode.Peripherals.SPI
                 {
                     case 0x06: /* WREN */
                         status |= 0x02;
+                        state = 6;
                         return 0xFF;
                     case 0x04: /* WRDI */
                         status = (byte)(status & ~0x02);
+                        state = 6;
                         return 0xFF;
                     case 0x98: /* ULBPR (requires WREN) */
                         if((status & 0x02) != 0)
                         {
                             status = (byte)(status & ~0x02);
                         }
+                        state = 6;
                         return 0xFF;
                     case 0x05: /* RDSR */
                     case 0x35: /* RDCR */
@@ -77,6 +80,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                             Array.Fill(mem, (byte)0xFF);
                             status = (byte)(status & ~0x02);
                         }
+                        state = 6;
                         return 0xFF;
                     case 0x03: /* Read */
                     case 0x0B: /* Fast Read */
@@ -86,6 +90,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                         state = 1;
                         return 0xFF;
                     default:
+                        state = 6;
                         return 0xFF;
                 }
             }
