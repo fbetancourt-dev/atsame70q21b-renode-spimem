@@ -82,3 +82,8 @@ The four external memory devices are implemented as standalone `ISPIPeripheral` 
 | **R28–R30** | `SST26VF064B` (`CS1`) | Asymmetric 32 KB (`0x008000`) & top 8 KB (`0x7F8000`) erase, `0x0B` Fast Read (+1 dummy), boundary isolation |
 | **R31–R34** | `23LC1024` (`CS2`) | `WRMR` low-bit masking (`0xBF -> 0x80`), multi-byte `0x05` repeat, 128 KB boundary wrap (`0x01FFFF -> 0x000000`) |
 | **R35–R40** | `APS6404L-3SQR` & `SPI0/1` | 8 MB boundary wrap (`0x7FFFFF -> 0x000000`), `SWRST` mid-write abort without memory corruption, `SPI0` vs `SPI1` instance isolation |
+| **R41–R43** | `SAME70_SPI` | Variable Peripheral Select (`SPI_MR.PS=1` via `TDR[19:16]`), `IER`/`IDR`/`IMR` IRQ mask, `WPMR`/`WPSR` Write Protection lock & clear-on-read |
+| **R44–R49** | `SST26VF064B` (`CS1`) | 2-byte vs 1-byte `WRSR` (`0x01`), top 32 KB (`0x7F0000`) erase, 256 B page-wrap, NOR `&=`, 8 MB boundary wrap read (`0x7FFFFF -> 0x000000`) |
+| **R50–R55** | `W25Q128JV` (`CS0`) | `WRSR1/2/3` without `WREN` rejected, `0x60` Chip Erase alias, cross-64 KB Fast Read, `0x52`/`0xD8` block boundary isolation |
+| **R56–R58** | `23LC1024` (`CS2`) | Byte-mode 3-byte read (`[data, 0xFF, 0xFF]`), aligned 32 B page-wrap (`0x0220..0x023F`), Sequential 4 KB boundary crossing |
+| **R59–R60** | `APS6404L-3SQR` & Multi-MCU | `0x66 -> 0x02` interrupts `resetEn`, post-`0x99` sink, and live multi-MCU attachment onto `SPI.Cadence_SPI` (`Address 0..3`) |
