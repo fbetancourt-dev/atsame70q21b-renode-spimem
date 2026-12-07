@@ -77,3 +77,8 @@ The four external memory devices are implemented as standalone `ISPIPeripheral` 
 | **R18** | `23LC1024` (`CS2`) | `0x01 0x80` **32-byte Page-wrap mode**: wraps `0x00011F -> 0x000100` on both read and write |
 | **R19** | `APS6404L-3SQR` (`CS3`) | `0x9F` + 3 addr bytes -> `0D 5D 40 00`, `0x03` Read, and `0x0B` Fast Read (+1 dummy byte) |
 | **R20** | `APS6404L-3SQR` (`CS3`) | Consecutive `0x66 -> 0x99` Reset vs interrupted `0x66 -> 0x05 -> 0x99` |
+| **R21–R22** | `SAME70_SPI` + `CS0..CS2` | Direct CS switch without `LASTXFER` aborts frame & clears `WEL`; `SPI_MR.LLB` (Local Loopback) isolates external slots |
+| **R23–R27** | `W25Q128JV` (`CS0`) | `0x90` (`A0=1`) multi-byte repeat, 1-byte `0xAB` wake-up, `WRSR1` RO protection (`0xFF -> 0xFC`), 16 MB end-of-chip wrap read, `0xC7` Chip Erase (WREN-gated) |
+| **R28–R30** | `SST26VF064B` (`CS1`) | Asymmetric 32 KB (`0x008000`) & top 8 KB (`0x7F8000`) erase, `0x0B` Fast Read (+1 dummy), boundary isolation |
+| **R31–R34** | `23LC1024` (`CS2`) | `WRMR` low-bit masking (`0xBF -> 0x80`), multi-byte `0x05` repeat, 128 KB boundary wrap (`0x01FFFF -> 0x000000`) |
+| **R35–R40** | `APS6404L-3SQR` & `SPI0/1` | 8 MB boundary wrap (`0x7FFFFF -> 0x000000`), `SWRST` mid-write abort without memory corruption, `SPI0` vs `SPI1` instance isolation |

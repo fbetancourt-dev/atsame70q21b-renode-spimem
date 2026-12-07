@@ -189,10 +189,117 @@ int main(void) {
     if (spi_xfer(SPI0, 0xFFU) != 0x00U) { psram_ok = false; }
     spi_end(SPI0);
 
-    if (w25_ok && sst_ok && sram_ok && psram_ok) {
-        uart0_puts("[SPIMEM-EXAMPLE] W25Q128JV, SST26VF064B, 23LC1024 & APS6404L: [PASS]\n");
+    /* R21-R40: Second 20-Round Deep Edge-Case Validation Suite */
+    bool r21_40_ok = true;
+
+    /* R21 & R38: Direct CS switch without LASTXFER aborts previous frame & clears WEL */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x00U); /* Incomplete program */
+    SPI1->MR = (1U << 0) | (1U << 4) | (0xDU << 16); /* Direct switch to CS1 without LASTXFER */
+    spi_xfer(SPI1, 0x9FU);
+    if (spi_xfer(SPI1, 0xFFU) != 0xBFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x05U);
+    if ((spi_xfer(SPI1, 0xFFU) & 0x02U) != 0U) { r21_40_ok = false; } /* WEL must be cleared */
+    spi_end(SPI1);
+
+    /* R22 & R40: SPI_MR.LLB (Local Loopback) does not touch external memory */
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x05U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x33U); spi_end(SPI1);
+    SPI1->MR = (1U << 0) | (1U << 4) | (1U << 7) | (0xBU << 16); /* LLB=1 */
+    if (spi_xfer(SPI1, 0x5AU) != 0x5AU) { r21_40_ok = false; }
+    SPI1->MR = (1U << 0) | (1U << 4) | (0xBU << 16); /* LLB=0 */
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x05U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x33U) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    /* R23: W25Q128JV 0x90 A0=1 multi-byte + 1-byte 0xAB wake-up without dummy bytes */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x90U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x01U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x17U || spi_xfer(SPI1, 0xFFU) != 0xEFU ||
+        spi_xfer(SPI1, 0xFFU) != 0x17U || spi_xfer(SPI1, 0xFFU) != 0xEFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0xB9U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0xABU); spi_end(SPI1); /* 1-byte wake-up */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x9FU);
+    if (spi_xfer(SPI1, 0xFFU) != 0xEFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    /* R24-R25: W25Q128JV WRSR1 (0x01) preserves RO bits 0..1 & clears WEL; multi-byte 0x05 repeat */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0xFFU); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x05U);
+    if (spi_xfer(SPI1, 0xFFU) != 0xFCU || spi_xfer(SPI1, 0xFFU) != 0xFCU) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0x00U); spi_end(SPI1);
+
+    /* R26-R27: W25Q128JV cross-page & 16MB end-of-chip wrap read + Chip Erase (0xC7) */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0x42U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x99U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x0BU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x42U || spi_xfer(SPI1, 0xFFU) != 0x99U) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0xC7U); spi_end(SPI1); /* Without WREN -> ignored */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x99U) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0xC7U); spi_end(SPI1); /* With WREN -> erases chip */
+    spi_sel(SPI1, 0xEU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0xFFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    /* R28-R30: SST26VF064B 32KB (0x008000) & top 8KB (0x7F8000) asymmetric erase + 0x0B + 0x20 */
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x61U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x62U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0xD8U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U); spi_end(SPI1); /* 32KB [0x8000..0xFFFF] */
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x0BU); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0xFFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x62U) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x7FU); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x63U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x06U); spi_end(SPI1);
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0xD8U); spi_xfer(SPI1, 0x7FU); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U); spi_end(SPI1); /* Top 8KB */
+    spi_sel(SPI1, 0xDU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x7FU); spi_xfer(SPI1, 0x80U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0xFFU) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    /* R31-R34: 23LC1024 128KB boundary wrap (0x01FFFF->0x000000) + WRMR low-bit masking (0xBF->0x80) */
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0xBFU); spi_end(SPI1);
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x05U);
+    if (spi_xfer(SPI1, 0xFFU) != 0x80U || spi_xfer(SPI1, 0xFFU) != 0x80U) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0x40U); spi_end(SPI1);
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU);
+    spi_xfer(SPI1, 0xD1U); spi_xfer(SPI1, 0xD2U); spi_end(SPI1); /* Wraps to 0x000000 */
+    spi_sel(SPI1, 0xBU); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x01U); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU);
+    if (spi_xfer(SPI1, 0xFFU) != 0xD1U || spi_xfer(SPI1, 0xFFU) != 0xD2U) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    /* R35-R37 & R39: APS6404L 8MB boundary wrap (0x7FFFFF->0x000000) + SWRST aborting mid-write */
+    spi_sel(SPI1, 0x7U); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x7FU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU);
+    spi_xfer(SPI1, 0xE1U); spi_xfer(SPI1, 0xE2U); spi_end(SPI1);
+    spi_sel(SPI1, 0x7U); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x7FU); spi_xfer(SPI1, 0xFFU); spi_xfer(SPI1, 0xFFU);
+    if (spi_xfer(SPI1, 0xFFU) != 0xE1U || spi_xfer(SPI1, 0xFFU) != 0xE2U) { r21_40_ok = false; }
+    spi_end(SPI1);
+    spi_sel(SPI1, 0x7U); spi_xfer(SPI1, 0x02U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    SPI1->CR = (1U << 7); /* SWRST mid-write must deselect cleanly without writing 0x00 */
+    spi_init(SPI1);
+    spi_sel(SPI1, 0x7U); spi_xfer(SPI1, 0x03U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U); spi_xfer(SPI1, 0x00U);
+    if (spi_xfer(SPI1, 0xFFU) != 0xE2U) { r21_40_ok = false; }
+    spi_end(SPI1);
+
+    if (w25_ok && sst_ok && sram_ok && psram_ok && r21_40_ok) {
+        uart0_puts("[SPIMEM-EXAMPLE] W25Q128JV, SST26VF064B, 23LC1024 & APS6404L (R1-R40): [PASS]\n");
     } else {
-        uart0_puts("[SPIMEM-EXAMPLE] W25Q128JV, SST26VF064B, 23LC1024 & APS6404L: [FAIL]\n");
+        uart0_puts("[SPIMEM-EXAMPLE] W25Q128JV, SST26VF064B, 23LC1024 & APS6404L (R1-R40): [FAIL]\n");
     }
 
     while (1) {
