@@ -26,9 +26,19 @@ Both `SAME70_SPI` instances (`spi0` and `spi1`) wire four external memory device
 ├── scripts/
 │   └── atsame70q21b_spimem.resc # Renode startup script
 ├── examples/
-│   └── spimem_example.c         # Minimal bare-metal C example for SPI1 CS0..CS3
+│   ├── Makefile                 # Builds standalone bare-metal Cortex-M7 ELF
+│   ├── same70q21b.ld            # Linker script (2 MB Flash @ 0x00400000, 384 KB RAM @ 0x20000000)
+│   ├── startup.c                # Minimal Cortex-M7 vector table & reset handler
+│   └── spimem_example.c         # Bare-metal example exercising SPI1 CS0..CS3 & UART0
 └── src/
     └── Peripherals/             # 26 C# Renode peripheral models (SAME70_*.cs)
+```
+
+## Build & Run the Example
+
+```bash
+make -C examples
+renode -e 'include @scripts/atsame70q21b_spimem.resc; runMacro $reset; start'
 ```
 
 ## Integration into Renode
@@ -36,7 +46,7 @@ Both `SAME70_SPI` instances (`spi0` and `spi1`) wire four external memory device
 Copy `src/Peripherals/` into your Renode source tree under:
 `src/Infrastructure/src/Emulator/Peripherals/Peripherals/`
 
-Then rebuild Renode (`./build.sh --no-gui`) and launch with your firmware ELF:
+Then rebuild Renode (`./build.sh --no-gui`) and launch with your own firmware ELF:
 
 ```bash
 renode -e '$elf=@/path/to/your_firmware.elf; include @scripts/atsame70q21b_spimem.resc; runMacro $reset; start'

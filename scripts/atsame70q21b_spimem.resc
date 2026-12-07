@@ -7,7 +7,7 @@ machine LoadPlatformDescription @platforms/atsame70q21b.repl
 # Optional: override $elf before running this script, e.g.:
 #   (monitor) $elf=@path/to/firmware.elf
 #   (monitor) include @scripts/atsame70q21b_spimem.resc
-$elf?=@firmware.elf
+$elf?=@examples/build/spimem_example.elf
 
 macro reset
 """

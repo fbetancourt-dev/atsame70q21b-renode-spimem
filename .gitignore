@@ -1,0 +1,4 @@
+examples/build/
+*.o
+*.elf
+*.bin
