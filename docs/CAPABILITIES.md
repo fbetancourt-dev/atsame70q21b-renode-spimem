@@ -10,6 +10,7 @@ This document lists the verified capabilities of the **Microchip ATSAME70Q21B** 
 | :--- | :--- | :--- | :--- |
 | **CPU** | — | `cortex-m7` | 16 MPU regions (`numberOfMPURegions: 16`) |
 | **NVIC** | `0xE000E000` | `priorityMask: 0xE0` | `systickFrequency: 300000000` (300 MHz) |
+| **DWT** | `0xE0001000` | `Miscellaneous.DWT` | `frequency: 300000000` (`CYCCNT` 32-bit cycle counter) |
 | **Flash (Main & Boot Alias)** | `0x00400000`, `0x00000000` | 2 MB (`0x00200000`) | Boot alias + main Flash |
 | **Boot ROM** | `0x00800000` | 16 KB (`0x00004000`) | MappedMemory |
 | **SRAM (Lower / Upper / Alias)** | `0x20000000`, `0x20038400`, `0x20400000` | 384 KB total | Includes `SAME70_CACHE_SRAM` @ `0x20038000` |

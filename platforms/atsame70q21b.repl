@@ -54,6 +54,9 @@ nvic: IRQControllers.NVIC @ sysbus 0xE000E000
     systickFrequency: 300000000
     IRQ -> cpu@0
 
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 300000000
+
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m7"
     nvic: nvic
