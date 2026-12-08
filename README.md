@@ -65,5 +65,9 @@ renode -e '$elf=@/path/to/your_firmware.elf; include @scripts/atsame70q21b_spime
 
 ## Documentation
 
-* [Capability Matrix & R1–R20 Validations](docs/CAPABILITIES.md)
+* [Capability Matrix & R1–R60 Validations](docs/CAPABILITIES.md)
 * [Gaps & Roadmap (What Is Missing)](docs/GAPS_AND_ROADMAP.md)
+
+## Notes for RTOS & Profiling (`DWT->CYCCNT`)
+
+`CPU.CortexM` in Renode does not instantiate the ARM Data Watchpoint and Trace (`DWT`) unit automatically. `platforms/atsame70q21b.repl` explicitly declares Renode's native `Miscellaneous.DWT @ sysbus 0xE0001000` (`frequency: 300000000`) so cycle-counter profiling (`DWT->CYCCNT` @ `0xE0001004`, `DWT_CTRL.CYCCNTENA`) works out of the box for SEGGER embOS and bare-metal timing checks.
